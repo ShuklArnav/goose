@@ -1923,9 +1923,10 @@ struct Parser {
                 Error("variants requires exactly one type");
         }
         if (cf->source == ES_FIELDS) {
-            // fields<T> takes the name and accessor, and optionally the read type.
-            if (cf->names.size() != 2 && cf->names.size() != 3)
-                Error("fields requires 2 or 3 binding(s)");
+            // fields<T> takes the name and accessor, and optionally the read
+            // type and the field's declared (store) type.
+            if (cf->names.size() < 2 || cf->names.size() > 4)
+                Error("fields requires 2, 3 or 4 binding(s)");
         } else {
             auto arity = cf->source == ES_VARIANTS ? 2u : 1u;
             if (cf->names.size() != arity)

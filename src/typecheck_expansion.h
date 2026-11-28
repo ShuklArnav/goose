@@ -340,11 +340,13 @@ inline void TypeCheck::ExpandConstFor(ConstFor *cf, const function<void(Expansio
                 if (f.ispad) continue;
                 entries.push_back({ { cf->bindings[0], ast.New<StrLit>(cf->line, string(f.name)) },
                                     { cf->bindings[1], nullptr, nullptr, t, f.name } });
-                if (cf->names.size() == 3) {
+                if (cf->names.size() >= 3) {
                     // The read type: what `value.A` has as an expression, so a
                     // varint field is i64 and a relative reference is plain.
                     entries.back().push_back({ cf->bindings[2], nullptr, LoadType((*ftypes)[i]) });
                 }
+                if (cf->names.size() == 4)
+                    entries.back().push_back({ cf->bindings[3], nullptr, (*ftypes)[i] });
                 descriptions.push_back(cat("field ", TypeStr(t), ".", f.name));
             }
         } else if (cf->source == ES_VARIANTS) {

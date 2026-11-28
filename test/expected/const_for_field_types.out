@@ -1,11 +1,18 @@
-n: 
+n:
 i64
-count: 
+count:
+stored varint
 i64
-label: 
+label:
 const u8[:]
-items: 
+items:
 i64[:]
+fixed:
+stored const i64
+i64
+next:
+stored relative
+Link&?
 value: 
 same type
 Circle.r: 
