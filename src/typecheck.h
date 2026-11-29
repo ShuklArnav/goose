@@ -2464,12 +2464,17 @@ struct TypeCheck {
     // `defer` (§6.6). The bodies being checked, as the count of SK_DEFER
     // scopes open in any frame, so that a program without one pays a test
     // per identifier; what each body names of the variables declared
-    // outside it (NoteDeferMention), for CheckDefers.
+    // outside it (NoteDeferMention), for CheckDefers and UsedAfter.
     int deferbodies = 0;
     unordered_map<Defer *, vector<VarDef *>> defermentions;
+    struct DeferredShrink { VarDef *root; TypeExpr *bound; };
+    unordered_map<Defer *, vector<DeferredShrink>> defershrinks;
     void CheckDefer(Defer *d);
     bool InDeferBody();
     void NoteDeferMention(VarDef *v);
+    void NoteDeferShrink(VarDef *root, TypeExpr *bound);
+    void CheckDeferredReturn(const vector<Val> &vals, Node *at, Block *exiting = nullptr,
+                             int targetframe = -1, int exitscope = -1);
     void CheckDefers();
     void CheckVarDecl(VarDecl *vd, bool global);
     void CheckBindingRoot(VarDef *d, const Val &v, Node *at);

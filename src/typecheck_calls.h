@@ -3391,6 +3391,7 @@ inline void TypeCheck::CheckSpecBodyOnce(FnSpec *spec, vector<Val> *argvals, Lin
                                 Error(tail, cat("function ", sf->name, " must return value(s)"));
                         } else {
                             vector<Val> vals = { tv };
+                            CheckDeferredReturn(vals, tail, nullptr, fi);
                             RecordReturn(spec, vals, tail);
                             NoteExit(fi);
                             reachable = false;
@@ -3880,6 +3881,7 @@ inline void TypeCheck::CheckReturn(Return *r) {
                              "globals or static data");
             }
         }
+        CheckDeferredReturn(vals, r, nullptr, tf);
         RecordReturn(tspec, vals, r);
     }
     NoteExit(tf);

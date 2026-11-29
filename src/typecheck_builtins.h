@@ -1532,6 +1532,7 @@ inline void TypeCheck::GrowOnlyShrinkAt(Node *c, const string &op, VarDef *vd,
             tc.shrunkclasstype = type;
         }
     } classtype(*this);
+    NoteDeferShrink(vd, bound);
     if (!bound && !vd->type && arr) {
         shrunkclass = vd;
         shrunkclasstype = arr;

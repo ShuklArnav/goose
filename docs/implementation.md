@@ -4118,9 +4118,12 @@ body is checked in is the statement's less the narrowing of every `var`,
 which an assignment between the statement and an exit may undo; the flow
 after the statement is the flow before it, since the body's assignments
 happen at exits that nothing in the block observes. The body's stores,
-growths and shrinks are recorded like any statement's, and the lifetime
-rules see the variables live at the statement, which are at least those
-live at any exit.
+growths and shrinks are recorded like any statement's, and the lifetime rules
+see the variables live at the statement, which are at least those live at any
+exit. Reads by earlier registered defers count as uses after a shrink, since
+those bodies run later in LIFO order. Returns, valued breaks, and
+value-producing block tails are checked against the roots shrunk by their
+active defers, after the value's roots are known.
 
 Two rules need the whole program and run after every root (`CheckDefers`).
 The body may call nothing that uses long-distance return machinery: a

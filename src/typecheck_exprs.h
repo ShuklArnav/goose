@@ -3366,6 +3366,20 @@ inline bool TypeCheck::UsedAfter(VarDef *v) {
     auto later = false;
     LaterOperands([&](Node *n, int fi) { later = later || mentions(n, fi); });
     if (later) return true;
+    // A defer already registered in any open block runs after this point.
+    // Earlier defers run later in LIFO order, so their reads keep views live
+    // even while another defer body is being checked.
+    for (auto &bp : blockpos) {
+        auto end = min(bp.idx, bp.block->stmts.size());
+        for (size_t i = 0; i < end; i++) {
+            auto d = Is<Defer>(bp.block->stmts[i]);
+            if (!d) continue;
+            auto it = defermentions.find(d);
+            if (it != defermentions.end() &&
+                find(it->second.begin(), it->second.end(), v) != it->second.end())
+                return true;
+        }
+    }
     // The scopes the exit leaves, from `cut` on, and the statement it is in
     // the innermost block (its stmts.size() for the tail).
     auto cut = (int)scopes.size();

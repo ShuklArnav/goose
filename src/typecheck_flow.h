@@ -1485,6 +1485,7 @@ inline Val TypeCheck::CheckBlockVal(Block *b, TypeExpr *expected, bool wantvalue
             PathScope ps(*this, onpath ? b->tail : nullptr);
             JoinPathScope js(*this, onjoin ? b->tail : nullptr);
             v = CheckValue(b->tail, expected, false, CopiesBranch(expected));
+            if (reachable) CheckDeferredReturn(vector<Val> { v }, b->tail, b);
         } else {
             CheckStmtExpr(b->tail);
         }
@@ -2198,6 +2199,7 @@ inline void TypeCheck::CheckBreak(Break *b) {
             DestScope ds(*this, unstored ? Dest {} : scopes[si].breakdest);
             v = CheckValue(b->val, expected, false, CopiesBranch(be));
         }
+        CheckDeferredReturn(vector<Val> { v }, b, nullptr, -1, si);
         // The construct's value is a new one: the break's type and what its
         // references point at, never the operand's storage or literal form,
         // but for a number's: an integer constant, or a float of literals,
@@ -2350,6 +2352,58 @@ inline void TypeCheck::NoteDeferMention(VarDef *v) {
             if (scopes[i].kind != SK_DEFER) continue;
             auto &m = defermentions[(Defer *)scopes[i].node];
             if (find(m.begin(), m.end(), v) == m.end()) m.push_back(v);
+        }
+    }
+}
+
+inline void TypeCheck::NoteDeferShrink(VarDef *root, TypeExpr *bound) {
+    if (!deferbodies || !InDeferBody()) return;
+    for (auto &sc : scopes) {
+        if (sc.kind != SK_DEFER) continue;
+        auto d = (Defer *)sc.node;
+        auto &shrinks = defershrinks[d];
+        auto found = any_of(shrinks.begin(), shrinks.end(), [&](const DeferredShrink &s) {
+            return s.root == root && ((!s.bound && !bound) ||
+                                      (s.bound && bound && TypeEq(s.bound, bound)));
+        });
+        if (!found) shrinks.push_back({ root, bound });
+    }
+}
+
+inline void TypeCheck::CheckDeferredReturn(const vector<Val> &vals, Node *at, Block *exiting,
+                                           int targetframe, int exitscope) {
+    vector<Defer *> active;
+    for (auto &bp : blockpos) {
+        if (exiting && bp.block != exiting) continue;
+        if (targetframe >= 0 && FrameOfScope(bp.scopeidx) < targetframe) continue;
+        if (exitscope >= 0 && bp.scopeidx < exitscope) continue;
+        auto end = min(bp.idx, bp.block->stmts.size());
+        for (size_t i = 0; i < end; i++)
+            if (auto d = Is<Defer>(bp.block->stmts[i])) active.push_back(d);
+    }
+    for (auto &v : vals) {
+        auto isrs = IsRefOrSlice(v.type);
+        if (!isrs && !HoldsPlainRef(v.type)) continue;
+        auto roots = isrs ? v.AsRoots() : ContentsOf(v);
+        vector<TypeExpr *> pointees;
+        if (isrs) pointees.push_back(PointeeOf(v.type));
+        else RefPointees(v.type, pointees);
+        for (auto d : active) {
+            auto it = defershrinks.find(d);
+            if (it == defershrinks.end()) continue;
+            for (auto &shrink : it->second) {
+                auto into = roots.Any([&](const RootAlt &a) {
+                    return a.root &&
+                           MayAliasRoots(a.root, a.exact, shrink.root, !shrink.bound) != AL_NO &&
+                           any_of(pointees.begin(), pointees.end(), [&](TypeExpr *p) {
+                               return ShrinkMayFree(shrink.root, shrink.bound, true, p, v.byteview);
+                           });
+                });
+                if (into)
+                    Error(at, cat("cannot let a returned reference or slice into ",
+                                  shrink.root->name,
+                                  " outlive a defer that may shrink it (§5.1, §6.6)"));
+            }
         }
     }
 }
